@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Chaos: Neon Fusion</title>
+    <style>
+        :root {
+            --neon-cyan: #00f2ff;
+            --neon-pink: #ff00ea;
+            /* New Color Request: Red with Green Glow */
+            --user-red: #ff3131;
+            --user-green-glow: #39ff14;
+            --grid-bg: #0a0a12;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #1a1a2e 0%, #05050a 100%);
+            color: white;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #stats { margin-bottom: 20px; text-align: center; }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(6, 60px);
+            grid-template-rows: repeat(6, 60px);
+            gap: 8px;
+            background: var(--grid-bg);
+            padding: 12px;
+            border: 2px solid var(--neon-cyan);
+            border-radius: 12px;
+        }
+
+        .tile {
+            width: 60px;
+            height: 60px;
+            background: #11111d;
+            border: 1px solid #1a1a2e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 4px;
+        }
+
+        /* The specific Red-with-Green look for User Emojis */
+        .user-unit {
+            color: var(--user-red) !important;
+            text-shadow: 0 0 8px var(--user-green-glow), 0 0 15px var(--user-green-glow);
+        }
+
+        .angry-unit {
+            color: var(--neon-pink);
+            text-shadow: 0 0 10px var(--neon-pink);
+        }
+
+        .merge-anim {
+            animation: fusion 0.6s ease-in-out;
+        }
+
+        @keyframes fusion {
+            0% { transform: scale(1); filter: hue-rotate(0deg); }
+            50% { transform: scale(1.4); filter: hue-rotate(180deg) brightness(2); }
+            100% { transform: scale(1); filter: hue-rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="stats">
+    <h1>EMOJI CHAOS</h1>
+    <p>Hype: <span id="score">0</span> | Turn: <span id="turn">0</span></p>
+    <p>Next: <span id="next-emoji">😊</span></p>
+</div>
+
+<div id="grid"></div>
+
+<script>
+    const gridElement = document.getElementById('grid');
+    const scoreElement = document.getElementById('score');
+    const nextEmojiElement = document.getElementById('next-emoji');
+
+    let grid = Array(6).fill().map(() => Array(6).fill(null));
+    let score = 0;
+    let turn = 0;
+    let baseTypes = ['😊', '🤖', '🔋'];
+    let nextEmoji = '😊';
+
+    const recipes = {
+        '😊': '🛡️', 
+        '🤖': '⚡', 
+        '🔋': '💎',
+        '🛡️': '👑' 
+    };
+
+    function initGrid() {
+        gridElement.innerHTML = '';
+        for (let r = 0; r < 6; r++) {
+            for (let c = 0; c < 6; c++) {
+                const tile = document.createElement('div');
+                tile.className = 'tile';
+                tile.onclick = () => placeEmoji(r, c);
+                gridElement.appendChild(tile);
+            }
+        }
+    }
+
+    function placeEmoji(r, c) {
+        if (grid[r][c] !== null) return;
+
+        grid[r][c] = nextEmoji;
+        turn++;
+        
+        // Use the "Continuous Same Emoji" formula
+        checkContinuousMatch(r, c);
+        
+        if (turn % 5 === 0) spawnAngry();
+        
+        nextEmoji = baseTypes[Math.floor(Math.random() * baseTypes.length)];
+        render();
+    }
+
+    // FORMULA: Check any direction for 3 continuous same emojis
+    function checkContinuousMatch(r, c) {
+        const type = grid[r][c];
+        if (!recipes[type]) return;
+
+        const directions = [
+            [[0, 1], [0, -1]], // Horizontal
+            [[1, 0], [-1, 0]], // Vertical
+            [[1, 1], [-1, -1]], // Diagonal \
+            [[1, -1], [-1, 1]]  // Diagonal /
+        ];
+
+        for (let dir of directions) {
+            let matches = [[r, c]];
+            for (let [dr, dc] of dir) {
+                let nr = r + dr, nc = c + dc;
+                // Continue checking in this direction as long as it matches
+                while (nr >= 0 && nr < 6 && nc >= 0 && nc < 6 && grid[nr][nc] === type) {
+                    matches.push([nr, nc]);
+                    nr += dr;
+                    nc += dc;
+                }
+            }
+
+            if (matches.length >= 3) {
+                // Perform the Fusion/Transformation
+                matches.forEach(([mr, mc]) => grid[mr][mc] = null);
+                grid[r][c] = recipes[type];
+                score += (matches.length * 200);
+                
+                // Visual feedback for the fusion
+                const idx = r * 6 + c;
+                gridElement.children[idx].classList.add('merge-anim');
+                setTimeout(() => gridElement.children[idx].classList.remove('merge-anim'), 600);
+                
+                // Recurse to see if the new emoji creates a new chain
+                checkContinuousMatch(r, c);
+                break; 
+            }
+        }
+    }
+
+    function spawnAngry() {
+        let r = Math.floor(Math.random() * 6);
+        let c = Math.floor(Math.random() * 6);
+        if (grid[r][c] === null) grid[r][c] = '😡';
+    }
+
+    function render() {
+        scoreElement.innerText = score;
+        nextEmojiElement.innerText = nextEmoji;
+        const tiles = gridElement.children;
+        for (let i = 0; i < 36; i++) {
+            let r = Math.floor(i / 6);
+            let c = i % 6;
+            const val = grid[r][c];
+            tiles[i].innerText = val || '';
+            
+            // Apply the new color logic: Red with Green Glow for User Units
+            tiles[i].className = 'tile'; // Reset
+            if (val === '😡') {
+                tiles[i].classList.add('angry-unit');
+            } else if (val) {
+                tiles[i].classList.add('user-unit');
+            }
+        }
+    }
+
+    initGrid();
+    render();
+</script>
+</body>
+</html>
